@@ -200,6 +200,21 @@
   #dz-tip.show{opacity:1; transform:translateY(0)}
   #dz-tip::after{content:""; position:absolute; left:var(--wx,50%); top:100%;
     transform:translateX(-50%); border:7px solid transparent; border-top-color:#1C2120}
+  #dz-tip .tip-foot{display:block; margin-top:6px; padding-top:6px; border-top:1px solid #3a3f3e;
+    font-size:12px; color:#aab3b1}
+
+  /* 참고 신호 경고선 */
+  .caution-line{background:var(--warn-bg); border-radius:12px; padding:12px 15px;
+    font-size:14px; color:#6e5816; margin:6px 0 12px; line-height:1.55}
+  /* 자동입력 추정 배지 + 항목 인라인 편집 */
+  .est{display:inline-block; font-size:11.5px; font-weight:600; color:var(--warn-ink);
+    background:var(--warn-bg); border-radius:999px; padding:1px 8px; margin-left:7px; vertical-align:middle}
+  .stage-item{display:flex; gap:8px; align-items:center; padding:9px 0; border-top:1px solid var(--line)}
+  .stage-item:first-child{border-top:none}
+  .stage-item input{flex:1; padding:9px 11px; font-size:15px}
+  .stage-item input.amt-in{flex:0 0 130px}
+  @media(max-width:560px){.stage-item{flex-wrap:wrap} .stage-item input.amt-in{flex:1}}
+  .pubwarn{font-size:13px; color:var(--muted); margin-top:10px; line-height:1.55}
 </style>
 </head>
 <body>
@@ -263,7 +278,7 @@
       <input type="file" id="ocr-file" accept=".pdf,image/*" hidden />
       <label for="ocr-file" class="dropzone" id="dropzone">
         <div class="dz-title">보험 내역서를 올리면 자동으로 입력돼요</div>
-        <div class="dz-sub">STEP 1에서 받은 PDF나 캡처 이미지(JPG·PNG)를 선택하세요. 파일은 서버로 올라가지 않고, 읽기는 내 브라우저 안에서만 이뤄져요. (PPT는 PDF로 저장 후 올리면 돼요.)</div>
+        <div class="dz-sub">STEP 1에서 받은 PDF나 캡처 이미지(JPG·PNG)를 선택하세요. 내 보험 문서는 서버로 올라가지 않고 읽기는 브라우저 안에서만 이뤄져요(읽기 도구만 인터넷에서 한 번 받아와요). PPT·한글 문서는 PDF로 저장 후 올리면 돼요.</div>
         <span class="btn sm">파일 선택</span>
       </label>
       <div class="ocr-progress hide" id="ocr-progress">
@@ -359,8 +374,11 @@
 
   <div class="disclaimer">
     <span class="disc-text"><b>참고용 도구입니다.</b> 이 앱은 보험사·약관의 실시간 데이터에 접근하지 않으며, 보장 여부를 보증하지 않습니다. 모든 입력값은 서버로 전송되지 않고 이 브라우저(localStorage)에만 저장됩니다. 최종 보장·청구 여부는 반드시 가입한 보험사와 약관으로 확인하세요. 과설계·중복 의심 표시는 일반적 구조에 근거한 참고 신호이며, 특정 상품에 대한 평가가 아닙니다.</span>
+    <div class="pubwarn">입력한 보험·질병 정보는 <b>이 기기(브라우저)에만</b> 저장돼요. 공용·공유 PC라면 끝나고 <b>전체 삭제</b>를 꼭 눌러 지우세요.</div>
     <div class="toolbar">
-      <button class="btn ghost sm" id="export">내 데이터 내보내기(JSON)</button>
+      <button class="btn ghost sm" id="export">내보내기(JSON)</button>
+      <button class="btn ghost sm" id="import-btn">가져오기</button>
+      <input type="file" id="import-file" accept="application/json,.json" hidden />
       <button class="btn ghost sm" id="reset">전체 삭제</button>
     </div>
   </div>
@@ -413,10 +431,15 @@ function renderStaging(){
   const box = $("#items-staging"); box.innerHTML="";
   staging.forEach((it,idx)=>{
     const div = document.createElement("div");
-    div.className="item";
-    div.innerHTML = `<div class="ic"><div class="nm">${esc(it.name)||"(이름 없음)"}</div>
-        <div class="ex">${esc(it.amount)||""}</div></div>
+    div.className="stage-item";
+    div.innerHTML = `
+      <input type="text" value="${esc(it.name)}" placeholder="보장 항목 이름" aria-label="보장 항목 이름" />
+      <input type="text" class="amt-in" value="${esc(it.amount)}" placeholder="금액" aria-label="보장금액" />
+      ${it.est?'<span class="est" title="자동으로 읽은 값이라 틀릴 수 있어요">추정</span>':''}
       <button class="delx" title="삭제">×</button>`;
+    const ins = div.querySelectorAll("input");
+    ins[0].addEventListener("input", e=>{ staging[idx].name=e.target.value; });
+    ins[1].addEventListener("input", e=>{ staging[idx].amount=e.target.value; staging[idx].est=false; });
     div.querySelector(".delx").onclick=()=>{ staging.splice(idx,1); renderStaging(); };
     box.appendChild(div);
   });
@@ -452,34 +475,34 @@ function analyze(policies){
   policies.forEach(p=> p.items.forEach(it=> all.push({...it, type:p.type, insurer:p.insurer})));
   const text = all.map(x=>x.name).join(" ");
 
-  // 실손 중복
+  // 실손 중복 (질문형 — 정상 구조일 수 있음)
   const silsonCount = policies.filter(p=>p.type==="실손").length;
   if(silsonCount>=2){
-    flags.push({level:"danger", text:`실손(실비)을 <b>${silsonCount}개</b> 가지고 계세요. 실손은 여러 개 있어도 <b>실제 쓴 만큼만 나눠서</b> 지급(비례보상)돼요 — 중복 가입은 보험료만 이중으로 내는 셈일 수 있어요. 하나로 정리할지 검토하세요.`});
+    flags.push({level:"warn", text:`실손(실비)이 <b>${silsonCount}건</b>으로 보여요. 실손은 여러 개여도 보통 <b>실제 쓴 만큼만 나눠</b> 지급(비례보상)돼요. 다만 <b>단체실손+개인실손</b>처럼 둘 다 의미 있는 경우도 있어요 — 둘 다 필요한 구성인지 확인해보세요. (해지 판단은 전문가 상담 후에)`});
   }
 
-  // 수술비 포괄 + 세부 중복
+  // 수술비 포괄 + 세부 (질문형)
   const hasBroadSurgery = /질병수술|상해수술|수술비/.test(text);
   const hasDetailSurgery = /\d+대\s*수술|종수술|특정\s*수술|세부\s*수술/.test(text);
   if(hasBroadSurgery && hasDetailSurgery){
-    flags.push({level:"warn", text:`<b>포괄 수술비</b>와 <b>세부 수술비(N대/종수술 등)</b>가 같이 들어있어요. 둘 다 받는 정당한 설계일 수도 있지만, 본인이 의도한 중복인지 확인하세요 — 모르고 얹힌 거라면 보험료가 새는 지점일 수 있어요.`});
+    flags.push({level:"warn", text:`<b>포괄 수술비</b>와 <b>세부 수술비(N대/종수술 등)</b>가 함께 보여요. 둘 다 받는 정상 설계일 수도 있어요. 의도한 구성인지, 모르고 얹힌 건 아닌지 한 번 확인해보세요.`});
   }
 
-  // 동일 진단비 다수
+  // 동일 진단비 다수 (질문형)
   const cancerDx = (text.match(/암진단|암\s*진단/g)||[]).length;
   if(cancerDx>=2){
-    flags.push({level:"warn", text:`암진단비 성격의 보장이 <b>${cancerDx}곳</b>에 보여요. 여러 보험에 나눠 가입해 합산되는 정상 케이스일 수 있지만, 같은 위험에 과도하게 몰려 있지 않은지 한 번 점검하세요.`});
+    flags.push({level:"warn", text:`암진단비 성격의 보장이 <b>${cancerDx}곳</b>에 보여요. 여러 보험에 나눠 합산되는 정상 케이스가 많아요. 같은 위험에 과도하게 몰려 있는 건 아닌지 가볍게 점검해보세요.`});
   }
 
-  // 비급여 실손 존재 여부 (긍정 신호)
+  // 비급여 실손 존재 여부 (정보 안내)
   if(/비급여/.test(text)){
-    flags.push({level:"ok", text:`<b>비급여 실손</b> 보장이 잡혀 있어요. 우리가 보험 드는 진짜 이유(급여 안 되는 항목 대비)에 해당하는 핵심 보장이에요. STEP 3에서 치료제별로 보장 여부를 보험사에 정확히 물어볼 수 있어요.`});
+    flags.push({level:"ok", text:`항목에 <b>비급여</b>가 보여요. 우리가 보험 드는 큰 이유(급여 안 되는 항목 대비)와 닿는 부분이에요. STEP 3에서 치료·치료제별로 보장 여부를 보험사에 정확히 물어볼 질문을 만들 수 있어요.`});
   } else if(silsonCount>0){
-    flags.push({level:"warn", text:`실손은 있는데 항목에 '비급여'가 명시돼 보이지 않아요. 가입한 실손이 <b>비급여까지 보장하는 세대</b>인지(또는 비급여 특약이 빠졌는지) 확인하세요 — 비급여 대비가 실손의 핵심이에요.`});
+    flags.push({level:"warn", text:`실손은 있는데 항목에 '비급여'가 안 보여요. 가입한 실손이 <b>비급여까지 보장하는지</b> 약관으로 확인해보세요. (자동으로 못 읽었을 수도 있어요.)`});
   }
 
   if(flags.length===0){
-    flags.push({level:"ok", text:`지금까지 넣은 보험에서 뚜렷한 중복·과설계 패턴은 안 보여요. 보험을 더 넣을수록 이 분석이 정확해집니다.`});
+    flags.push({level:"ok", text:`지금 넣은 내용에선 눈에 띄는 중복·과설계 신호가 안 보여요. 보험을 더 넣을수록 점검이 촘촘해져요.`});
   }
   return flags;
 }
@@ -500,7 +523,7 @@ function renderPolicies(){
       <div class="item">
         <div class="ic"><div class="nm">${highlightDiseases(it.name)}</div>
           <div class="ex">${esc(DICT[p.type]||"")}</div></div>
-        <div class="amt">${esc(it.amount)||"—"}</div>
+        <div class="amt">${esc(it.amount)||"—"}${it.est?'<span class="est">추정</span>':''}</div>
       </div>`).join("");
     div.innerHTML=`
       <div class="ph">
@@ -523,7 +546,9 @@ function renderPolicies(){
   const fwrap=document.createElement("div");
   fwrap.style.marginTop="14px";
   const flags = analyze(state.policies);
-  fwrap.innerHTML = `<h3>과설계·중복 의심 점검</h3>` + flags.map(f=>{
+  fwrap.innerHTML = `<h3>과설계·중복 점검 (참고용)</h3>`
+    + `<div class="caution-line">${sb("아래는 일반적 구조에 근거한 <b>참고 신호</b>예요. 특정 상품에 대한 평가나 해지 권유가 아니며, 보장·해지 판단은 반드시 약관 확인과 전문가 상담을 거치세요.")}</div>`
+    + flags.map(f=>{
     return `<div class="flag ${f.level}"><span class="dot"></span><span>${sb(f.text)}</span></div>`;
   }).join("");
   box.appendChild(fwrap);
@@ -595,6 +620,23 @@ $("#reset").onclick=()=>{
     state={policies:[],docs:{}}; save(); renderPolicies(); renderDocs();
   }
 };
+$("#import-btn").onclick=()=>$("#import-file").click();
+$("#import-file").addEventListener("change", e=>{
+  const file=e.target.files[0]; e.target.value="";
+  if(!file) return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const data=JSON.parse(r.result);
+      if(!data || !Array.isArray(data.policies)) throw new Error("형식이 올바르지 않아요");
+      if(!confirm("가져온 데이터로 덮어쓸까요? 지금 내용은 사라져요.")) return;
+      state={policies:data.policies, docs:data.docs||{}};
+      save(); renderPolicies(); renderDocs();
+      alert("가져왔어요.");
+    }catch(err){ alert("가져오기 실패 — 내보내기로 만든 JSON 파일인지 확인해주세요."); }
+  };
+  r.readAsText(file);
+});
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
@@ -604,7 +646,7 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;",
 const DISEASE = {
   "악성신생물":"세포가 비정상적으로 자라 주변·다른 곳으로 퍼지는 병. 의학상 '암'의 정식 명칭이에요.",
   "암":"세포가 비정상적으로 자라 퍼지는 병. 종류가 매우 다양하고, 보험에서 가장 핵심이 되는 보장이에요.",
-  "갑상선암":"목 앞 갑상선에 생기는 암. 진행이 느리고 치료 성적이 좋은 편이라 보험에선 '소액암'으로 분류되기도 해요.",
+  "갑상선암":"목 앞 갑상선에 생기는 암. 진행이 느리고 치료 성적이 좋은 편이에요.",
   "유방암":"유방 조직에 생기는 암. 여성에게 가장 흔한 암 중 하나예요.",
   "위암":"위에 생기는 암. 한국에서 흔해 위내시경으로 조기발견이 중요해요.",
   "폐암":"폐에 생기는 암. 흡연이 큰 위험요인이에요.",
@@ -652,7 +694,8 @@ function highlightDiseases(raw){
 // 말풍선
 const tip = document.getElementById("dz-tip");
 function showTip(el){
-  tip.innerHTML = `<span class="tip-name">${esc(el.dataset.name)}</span>${sb(esc(el.dataset.desc))}`;
+  tip.innerHTML = `<span class="tip-name">${esc(el.dataset.name)}</span>${sb(esc(el.dataset.desc))}`
+    + `<span class="tip-foot">일반 정보예요. 진단·치료는 의료진, 보장은 약관 기준으로 확인하세요.</span>`;
   tip.classList.add("show");
   const r = el.getBoundingClientRect();
   const tw = tip.offsetWidth, th = tip.offsetHeight, pad = 8;
@@ -666,9 +709,18 @@ function showTip(el){
   const wedgeX = (r.left + r.width/2) - left;
   tip.style.setProperty("--wx", Math.max(14, Math.min(wedgeX, tw-14)) + "px");
 }
-function hideTip(){ tip.classList.remove("show"); }
-document.addEventListener("mouseover", e=>{ const el=e.target.closest(".dz"); if(el) showTip(el); });
-document.addEventListener("mouseout", e=>{ const el=e.target.closest(".dz"); if(el) hideTip(); });
+let tipEl=null, touchMode=false;
+function hideTip(){ tip.classList.remove("show"); tipEl=null; }
+const _show=showTip; showTip=function(el){ _show(el); tipEl=el; };
+// 데스크탑: 호버 / 모바일: 탭 (터치 감지 시 호버 무시)
+window.addEventListener("touchstart", ()=>{ touchMode=true; }, {passive:true});
+document.addEventListener("mouseover", e=>{ if(touchMode) return; const el=e.target.closest(".dz"); if(el) showTip(el); });
+document.addEventListener("mouseout", e=>{ if(touchMode) return; const el=e.target.closest(".dz"); if(el) hideTip(); });
+document.addEventListener("click", e=>{
+  const el=e.target.closest(".dz");
+  if(el){ e.preventDefault(); (tipEl===el)?hideTip():showTip(el); }
+  else hideTip();
+});
 window.addEventListener("scroll", hideTip, true);
 
 /* ===================================================================
@@ -757,23 +809,32 @@ async function ocrImage(file){
   } finally { URL.revokeObjectURL(url); }
 }
 
-// 추출된 텍스트에서 보험사·항목·종류를 대충 뽑아낸다 (자동 초안)
+// 추출된 텍스트에서 보험사·항목·종류를 대충 뽑아낸다 (자동 "초안" — 추정값엔 표시)
 function parseDoc(text){
-  const insurer = INSURERS.find(n=>text.includes(n)) || "";
+  const insurers = INSURERS.filter(n=>text.includes(n));
   const lines = text.split(/\n+/).map(s=>s.replace(/\s{2,}/g," ").trim()).filter(s=>s.length>=2);
-  const amtRe = /([0-9][0-9,\.]*)\s*(억\s*원?|만\s*원?|원)/;
-  const kw = /(진단|수술|입원|실손|실비|일당|사망|후유\s*장해|장해|골절|화상|항암|치료비|보장|특약|담보)/;
+  const amtRe = /([0-9][0-9,]*)\s*(억|만)?\s*원/;
+  // 항목 키워드 — '보장/특약/담보' 단독 헤더는 제외(실제 항목은 진단·수술 등 핵심어를 포함)
+  const itemKw = /(진단|수술|입원|실손|실비|일당|사망|후유\s*장해|장해|골절|화상|항암|치료비)/;
+  const headerOnly = /^(보장(내용|명)?|담보(명)?|특약(사항)?|가입금액|보험가입금액|보험금액|보장금액|항목|구분|순번|보험료)\s*$/;
+  // 이런 단어가 같은 줄에 있으면 그 숫자는 보장금액이 아닐 가능성 높음(보험료·만기 등) → 금액 비움
+  const moneyNoise = /(보험료|월\s*납|납입|만기|환급|차회|회차|보험기간|납입기간|갱신)/;
   const seen=new Set(), items=[], typeCount={};
   lines.forEach(line=>{
-    if(!kw.test(line)) return;
+    if(headerOnly.test(line)) return;
+    if(!itemKw.test(line)) return;
     const name = line.slice(0,42).trim();
     if(seen.has(name)) return; seen.add(name);
-    const m = line.match(amtRe);
-    items.push({ name, amount: m ? m[0].replace(/\s+/g,"") : "" });
+    let amount="", est=false;
+    if(!moneyNoise.test(line)){
+      const m = line.match(amtRe);
+      if(m){ amount = m[0].replace(/\s+/g,""); est=true; }   // 자동 추출값 → '추정'으로 표시
+    }
+    items.push({ name, amount, est });
     for(const [re,t] of TYPE_RULES){ if(re.test(line)){ typeCount[t]=(typeCount[t]||0)+1; break; } }
   });
   const bestType = Object.keys(typeCount).sort((a,b)=>typeCount[b]-typeCount[a])[0] || "기타";
-  return { insurer, items: items.slice(0,40), bestType, text };
+  return { insurer: insurers[0]||"", insurers, items: items.slice(0,40), bestType, text };
 }
 
 function applyParsed(p){
@@ -786,11 +847,16 @@ function applyParsed(p){
   $("#recognized").classList.remove("hide");
   const note=$("#rec-note");
   note.classList.remove("hide");
+  let msg = "";
   if(p.items.length){
-    note.innerHTML = sb(`${p.insurer?`'${esc(p.insurer)}' · `:""}보장 항목 ${p.items.length}개를 자동으로 넣었어요. 아래에서 확인·수정한 뒤 '이 보험 저장'을 누르세요.`);
+    msg = `${p.insurer?`'${esc(p.insurer)}' · `:""}보장 항목 ${p.items.length}개를 자동으로 넣었어요. 금액에 '추정'이 붙은 건 잘못 읽었을 수 있으니 꼭 확인·수정하세요. 다 맞으면 '이 보험 저장'을 누르세요.`;
   } else {
-    note.innerHTML = sb("문서는 읽었지만 보장 항목을 자동으로 찾지 못했어요. 아래에서 직접 추가해주세요. (읽은 내용은 아래에서 확인할 수 있어요.)");
+    msg = "문서는 읽었지만 보장 항목을 자동으로 찾지 못했어요. 아래에서 직접 추가해주세요. (읽은 내용은 아래에서 확인할 수 있어요.)";
   }
+  if(p.insurers && p.insurers.length>1){
+    msg += ` 그리고 보험사가 여러 곳(${p.insurers.map(esc).join(", ")}) 보여요 — 한 문서에 여러 보험이 섞인 것 같아요. 보험사별로 나눠서 저장하는 걸 권해요.`;
+  }
+  note.innerHTML = sb(msg);
 }
 
 async function handleFile(file){
@@ -813,7 +879,11 @@ async function handleFile(file){
     setProg("다 읽었어요!", 100);
     setTimeout(()=>setProg("", 0), 1200);
   }catch(err){
-    setProg("읽기 실패 — 다시 시도하거나 직접 입력해주세요. ("+(err&&err.message||"오류")+")", 0);
+    const m = (err&&err.message)||"오류";
+    const msg = /로드 실패/.test(m)
+      ? "OCR 도구를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도하거나, 항목을 직접 입력해주세요."
+      : "읽기 실패 — 다른 파일로 시도하거나 직접 입력해주세요. ("+m+")";
+    setProg(msg, 0);
     $("#ocr-progress").classList.remove("hide");
   }
 }
@@ -831,7 +901,7 @@ if(fileInput){
 // 마침표/물음표/느낌표 뒤(+공백)에서 줄을 바꿔, 한 문장이 한 줄에 오게 한다.
 function sb(s){ return String(s).replace(/([.!?])\s+(?=\S)/g, "$1<br>"); }
 function breakProse(){
-  document.querySelectorAll(".lead, .note, .dz-sub, .disc-text, header.top p").forEach(el=>{
+  document.querySelectorAll(".lead, .note, .dz-sub, .disc-text, .pubwarn, header.top p").forEach(el=>{
     if(el.querySelector(".dz")) return;           // 병명 말풍선(data-desc) 들어있으면 건드리지 않음
     el.innerHTML = el.innerHTML.replace(/([.!?])\s+(?=\S)/g, "$1<br>");
   });
