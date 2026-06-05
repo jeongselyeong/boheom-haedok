@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>보험 해독기 — 내 보험, 사람 말로</title>
+<meta name="description" content="부모님이 가입해둔 모르는 보험까지 전부 찾아 사람 말로 해독하고, 과설계를 의심하고, 청구 무기를 쥐여주는 앱. 모든 처리는 내 브라우저 안에서만." />
+<style>
+  :root{
+    /* Calm teal (healthcare) — clean light palette */
+    --bg:#F4F6F5;          /* soft cool gray */
+    --panel:#FFFFFF;       /* card */
+    --panel2:#F1F4F3;      /* subtle fill */
+    --line:#E4E8E7;        /* hairline */
+    --line-strong:#D0D6D5;
+    --text:#1C2120;        /* near-black, slight cool */
+    --muted:#69706E;       /* secondary */
+    --accent:#2F6E6A;      /* calm teal */
+    --accent-ink:#255955;  /* darker teal */
+    --accent-soft:#E7F1F0; /* teal tint */
+    --warn-bg:#FFF8E8; --warn-line:#F2E2B6; --warn-ink:#8A6D1A;
+    --danger-bg:#FCEEEC; --danger-line:#F2CFC9; --danger-ink:#B23B2E;
+    --ok-bg:#E7F1F0; --ok-line:#C6E0DD; --ok-ink:#236E66;
+    --radius:18px; --shadow:0 1px 3px rgba(20,40,38,.04), 0 8px 24px rgba(20,40,38,.05);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",
+      "Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
+    font-size:18px; line-height:1.62; -webkit-font-smoothing:antialiased; letter-spacing:-.01em;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:740px; margin:0 auto; padding:24px 18px 90px}
+  header.top{text-align:center; padding:52px 0 14px}
+  header.top h1{font-weight:700; font-size:48px; margin:0 0 14px; letter-spacing:-.028em}
+  header.top p{color:var(--muted); margin:0 auto; font-size:20px; max-width:460px; letter-spacing:-.01em}
+  .privacy{
+    display:inline-flex; gap:6px; align-items:center; margin-top:22px;
+    background:var(--ok-bg); color:var(--ok-ink);
+    padding:8px 16px; border-radius:999px; font-size:14px; font-weight:500;
+  }
+
+  /* stepper */
+  .steps{display:flex; gap:8px; margin:36px 0 6px}
+  .step{
+    flex:1; text-align:center; padding:13px 6px; border-radius:14px;
+    background:var(--panel); border:1px solid transparent; cursor:pointer;
+    font-size:15.5px; color:var(--muted); transition:.2s; font-weight:600;
+  }
+  .step:hover{background:#fff; box-shadow:0 1px 4px rgba(20,40,38,.07)}
+  .step .n{display:block; font-size:12px; letter-spacing:.02em; opacity:.6; margin-bottom:2px; font-weight:500}
+  .step.active{background:var(--accent); color:#fff; box-shadow:0 6px 16px rgba(47,110,106,.30)}
+  .step.active .n{opacity:.85}
+
+  section.card{
+    background:var(--panel); border:none; border-radius:var(--radius);
+    padding:36px 36px; margin:18px 0; box-shadow:var(--shadow);
+  }
+  @media(max-width:560px){section.card{padding:26px 20px}}
+  h2{font-weight:700; font-size:31px; margin:0 0 9px; letter-spacing:-.024em}
+  h2 .tag{font-size:13.5px; color:var(--accent); font-weight:600; display:block; margin-bottom:9px; letter-spacing:.04em; text-transform:uppercase}
+  .lead{color:var(--muted); font-size:18px; margin:0 0 24px; letter-spacing:-.01em}
+  h3{font-weight:700; font-size:22px; margin:28px 0 11px; letter-spacing:-.02em}
+
+  .hide{display:none}
+
+  /* discovery */
+  .official{display:grid; gap:14px; grid-template-columns:1fr 1fr}
+  @media(max-width:640px){.official{grid-template-columns:1fr}}
+  .official .o{
+    background:var(--panel2); border-radius:16px; padding:22px;
+  }
+  .official .o h4{margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em}
+  .official .o .by{color:var(--muted); font-size:13.5px; margin:0 0 13px}
+  .official .o p{font-size:15.5px; color:var(--text); margin:0 0 18px}
+  .btn{
+    display:inline-block; background:var(--accent); color:#fff; font-weight:600;
+    padding:13px 24px; border-radius:980px; border:none; cursor:pointer; font-size:17px;
+    text-align:center; transition:.15s; font-family:inherit; letter-spacing:-.01em;
+  }
+  .btn:hover{background:var(--accent-ink); text-decoration:none}
+  .btn.ghost{background:#fff; color:var(--accent); box-shadow:inset 0 0 0 1px var(--line-strong); font-weight:600}
+  .btn.ghost:hover{background:var(--panel2)}
+  .btn.sm{padding:10px 17px; font-size:15.5px}
+  .btn.full{display:block; width:100%}
+
+  ol.guide{padding-left:22px; margin:8px 0}
+  ol.guide li{margin:9px 0; font-size:17px}
+  .note{
+    background:var(--warn-bg); border-radius:14px;
+    padding:16px 19px; font-size:15.5px; color:#6e5816; margin:18px 0; line-height:1.6;
+  }
+  .note b{color:var(--warn-ink)}
+
+  label.fld{display:block; font-size:14px; color:var(--muted); margin:15px 0 6px; font-weight:500}
+  input[type=text], input[type=number], select, textarea{
+    width:100%; background:var(--panel); color:var(--text);
+    border:1px solid var(--line-strong); border-radius:12px; padding:13px 15px;
+    font-size:17px; font-family:inherit; letter-spacing:-.01em;
+  }
+  input::placeholder,textarea::placeholder{color:#a9b0ae}
+  input:focus,select:focus,textarea:focus{outline:none; border-color:var(--accent); box-shadow:0 0 0 4px var(--accent-soft)}
+  textarea{resize:vertical; min-height:64px}
+  .row{display:grid; gap:12px; grid-template-columns:1fr 1fr}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+
+  /* policy cards */
+  .policy{
+    background:var(--panel2); border-radius:16px;
+    padding:22px; margin:14px 0;
+  }
+  .policy .ph{display:flex; justify-content:space-between; align-items:flex-start; gap:10px}
+  .policy .ph .name{font-weight:700; font-size:18px; letter-spacing:-.02em}
+  .policy .ph .meta{color:var(--muted); font-size:13.5px; margin-top:5px}
+  .chip{
+    display:inline-block; font-size:13px; padding:3px 11px; border-radius:999px;
+    background:var(--accent-soft); color:var(--accent-ink); margin-right:5px; font-weight:600;
+  }
+  .items{margin-top:15px}
+  .item{
+    display:flex; justify-content:space-between; gap:10px; padding:12px 0;
+    border-top:1px solid var(--line); font-size:16px;
+  }
+  .item .ic .nm{font-weight:600}
+  .item .ic .ex{color:var(--muted); font-size:13.5px; margin-top:4px; line-height:1.5}
+  .item .amt{white-space:nowrap; color:var(--text); font-weight:700}
+
+  .flag{
+    border-radius:14px; padding:14px 17px; font-size:15.5px; margin:10px 0;
+    display:flex; gap:11px; align-items:flex-start; line-height:1.55;
+  }
+  .flag.warn{background:var(--warn-bg); color:#6e5816}
+  .flag.danger{background:var(--danger-bg); color:#9e2b21}
+  .flag.ok{background:var(--ok-bg); color:#1f635c}
+  .flag b{color:inherit; font-weight:700}
+  .flag .dot{width:9px; height:9px; border-radius:50%; background:currentColor; margin-top:7px; flex:none; opacity:.9}
+
+  .empty{color:var(--muted); text-align:center; padding:30px; font-size:16px}
+  .delx{background:none;border:none;color:#c2c8c6;cursor:pointer;font-size:22px;line-height:1}
+  .delx:hover{color:var(--danger-ink)}
+
+  .checklist label{
+    display:flex; gap:13px; align-items:flex-start; padding:14px 0;
+    border-top:1px solid var(--line); font-size:17px; cursor:pointer;
+  }
+  .checklist label:first-child{border-top:none}
+  .checklist input{margin-top:4px; width:19px; height:19px; accent-color:var(--accent)}
+  .checklist .sub{color:var(--muted); font-size:14px; display:block; margin-top:3px; line-height:1.5}
+
+  .copybox{
+    background:var(--panel2); border-radius:14px; padding:19px;
+    font-size:15px; white-space:pre-wrap; color:#1c2120; margin:10px 0;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace; line-height:1.65;
+  }
+  footer{color:var(--muted); font-size:14px; text-align:center; margin-top:44px; line-height:1.8}
+  .disclaimer{
+    background:transparent; border:1px solid var(--line); border-radius:14px;
+    padding:17px 19px; font-size:13.5px; color:var(--muted); margin-top:24px; line-height:1.7;
+  }
+  .navbtns{display:flex; justify-content:space-between; gap:10px; margin-top:26px}
+  .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+  details summary{cursor:pointer; font-size:15.5px; color:var(--accent); margin:9px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>보험 해독기</h1>
+    <p>내가 뭘 가입했는지, 병 걸렸을 때 뭐가 보장되는지 — 사람 말로.</p>
+    <span class="privacy">모든 입력은 이 브라우저 안에만 저장됩니다 (서버 전송 없음)</span>
+  </header>
+
+  <div class="steps">
+    <div class="step active" data-step="0"><span class="n">STEP 1</span>발견</div>
+    <div class="step" data-step="1"><span class="n">STEP 2</span>해독</div>
+    <div class="step" data-step="2"><span class="n">STEP 3</span>청구 준비</div>
+  </div>
+
+  <!-- ===================== STEP 1: 발견 ===================== -->
+  <section class="card" id="panel-0">
+    <h2><span class="tag">STEP 1 · 필수</span>먼저, 내 보험을 전부 찾아요</h2>
+    <p class="lead">부모님이 어릴 때 들어준, 나도 모르는 보험까지요. 아래 두 곳에서 본인인증만 하면 한 번에 다 나옵니다.</p>
+
+    <div class="official">
+      <div class="o">
+        <h4>내보험찾아줌</h4>
+        <p class="by">생명·손해보험협회</p>
+        <p>내가 든 <b>모든 보험</b>과, 아직 안 받은 <b>보험금</b>까지 한 번에 보여줘요.</p>
+        <a class="btn full" href="https://cont.insure.or.kr/" target="_blank" rel="noopener">열기</a>
+      </div>
+      <div class="o">
+        <h4>내보험다보여</h4>
+        <p class="by">한국신용정보원</p>
+        <p>어떤 보장이 <b>얼마나 들어있는지</b> 항목별로 자세히 볼 때 좋아요.</p>
+        <a class="btn full" href="https://www.credit4u.or.kr/" target="_blank" rel="noopener">열기</a>
+      </div>
+    </div>
+
+    <h3>이렇게 하면 돼요</h3>
+    <ol class="guide">
+      <li>위 버튼을 눌러 접속한 뒤, 이름·휴대폰으로 <b>본인인증</b>해요.</li>
+      <li>내가 든 보험 목록이 쭉 떠요. <b>몰랐던 보험도 여기서 나와요.</b></li>
+      <li>못 받은 보험금이 있으면 그 자리에서 바로 신청할 수 있어요.</li>
+      <li>나온 보험을 <b>다음 단계(STEP 2)</b>에 하나씩 적으면, 앱이 쉽게 풀어줘요.</li>
+    </ol>
+
+    <div class="note">
+      <b>왜 앱이 알아서 안 가져오나요?</b> 이 조회는 <b>본인인증</b>이 꼭 필요해요(내 정보를 지키기 위한 장치예요). 그래서 찾는 건 직접 하시고, 앱은 그걸 <b>쉽게 풀이하고 청구를 돕는</b> 역할만 해요. 적은 내용은 서버로 보내지 않고 내 휴대폰·컴퓨터에만 저장돼요.
+    </div>
+
+    <div class="navbtns">
+      <span></span>
+      <button class="btn" data-go="1">다 찾았어요 →</button>
+    </div>
+  </section>
+
+  <!-- ===================== STEP 2: 해독 ===================== -->
+  <section class="card hide" id="panel-1">
+    <h2><span class="tag">STEP 2</span>보험 내용을 쉽게 풀어봐요</h2>
+    <p class="lead">찾은 보험을 하나씩 적어주세요. 어려운 항목은 쉬운 말로 바꿔주고, <b>겹치거나 과한 부분</b>을 짚어드려요.</p>
+
+    <details>
+      <summary>'보장 항목'이 뭐예요?</summary>
+      <div style="font-size:14px;color:var(--muted)">
+        증권이나 조회 결과에 적힌 "담보"나 "특약"이 바로 보장 항목이에요. 예를 들면 <i>암진단비, 질병수술비, 입원일당, 실손의료비</i> 같은 것들이요. <b>이름</b>이랑 <b>보장금액</b>만 적으면 됩니다.
+      </div>
+    </details>
+
+    <h3>보험 추가</h3>
+    <div class="row">
+      <div>
+        <label class="fld">보험사</label>
+        <input type="text" id="f-insurer" placeholder="예: ○○생명, △△화재" />
+      </div>
+      <div>
+        <label class="fld">상품명 (몰라도 OK)</label>
+        <input type="text" id="f-product" placeholder="예: (무)건강보험" />
+      </div>
+    </div>
+    <label class="fld">종류</label>
+    <select id="f-type">
+      <option value="실손">실손의료비(실비)</option>
+      <option value="진단비">진단비 (암/뇌/심장 등)</option>
+      <option value="수술비">수술비</option>
+      <option value="입원비">입원비/입원일당</option>
+      <option value="사망후유장해">사망·후유장해</option>
+      <option value="기타">기타 특약</option>
+    </select>
+
+    <div id="items-staging" class="items"></div>
+    <button class="btn ghost sm" id="add-item">+ 이 보험에 보장 항목 추가</button>
+
+    <div class="navbtns">
+      <button class="btn ghost" data-go="0">← 이전</button>
+      <button class="btn" id="save-policy">이 보험 저장</button>
+    </div>
+
+    <h3 style="margin-top:26px">내가 넣은 보험 (<span id="pcount">0</span>건)</h3>
+    <div id="policy-list"></div>
+
+    <div class="navbtns">
+      <span></span>
+      <button class="btn" data-go="2">청구 준비하기 →</button>
+    </div>
+  </section>
+
+  <!-- ===================== STEP 3: 청구 준비 ===================== -->
+  <section class="card hide" id="panel-2">
+    <h2><span class="tag">STEP 3</span>아플 때, 청구 준비하기</h2>
+    <p class="lead">진짜 필요한 순간이에요. 빠뜨리면 손해 보는 <b>서류 목록</b>과, 보험사에 물어볼 <b>질문</b>을 만들어드려요.</p>
+
+    <h3>① 챙겨야 할 서류</h3>
+    <p class="lead" style="margin-bottom:8px">비급여는 서류 하나만 빠져도 거절될 수 있어요. 병원에서 미리 받아두세요.</p>
+    <div class="checklist" id="doc-checklist"></div>
+
+    <h3 style="margin-top:24px">② 보험사에 물어볼 질문 만들기</h3>
+    <p class="lead" style="margin-bottom:8px">병명과 약 이름을 적으면 그대로 보낼 질문이 만들어져요. 같은 항암제라도 약 이름에 따라 보장이 갈리거든요.</p>
+    <div class="row">
+      <div>
+        <label class="fld">병명 / 진단명</label>
+        <input type="text" id="q-disease" placeholder="예: 유방암" />
+      </div>
+      <div>
+        <label class="fld">치료/치료제 이름 (선택)</label>
+        <input type="text" id="q-drug" placeholder="예: 허셉틴, 키트루다 …" />
+      </div>
+    </div>
+    <button class="btn ghost sm" id="gen-q" style="margin-top:10px">질문지 만들기</button>
+    <div class="copybox hide" id="q-out"></div>
+    <button class="btn sm hide" id="copy-q">복사하기</button>
+
+    <div class="note" style="margin-top:20px">
+      <b>핵심 사실 하나:</b> 같은 항암 치료제라도 <b>약 이름·투여 목적·약관에 따라</b> 비급여 보장 여부가 갈립니다. "이 약이 보장되냐"는 반드시 <b>가입한 그 보험사·그 약관</b> 기준으로 확인해야 해요. 이 앱은 그 질문을 정확히 만들어줄 뿐, 보장 여부를 단정하지 않습니다.
+    </div>
+
+    <div class="navbtns">
+      <button class="btn ghost" data-go="1">← 이전</button>
+      <span></span>
+    </div>
+  </section>
+
+  <div class="disclaimer">
+    <b>참고용 도구입니다.</b> 이 앱은 보험사·약관의 실시간 데이터에 접근하지 않으며, 보장 여부를 보증하지 않습니다. 모든 입력값은 서버로 전송되지 않고 이 브라우저(localStorage)에만 저장됩니다. 최종 보장·청구 여부는 반드시 가입한 보험사와 약관으로 확인하세요. 과설계·중복 의심 표시는 일반적 구조에 근거한 참고 신호이며, 특정 상품에 대한 평가가 아닙니다.
+    <div class="toolbar">
+      <button class="btn ghost sm" id="export">내 데이터 내보내기(JSON)</button>
+      <button class="btn ghost sm" id="reset">전체 삭제</button>
+    </div>
+  </div>
+
+  <footer>
+    AI 실험일지 · 보험 해독기 — 클로드로 만든 실험작<br/>
+    내 보험을 사람 말로, 비급여를 무기로.
+  </footer>
+</div>
+
+<script>
+"use strict";
+const LS_KEY = "boheom-haedok:v1";
+const $ = (s,r=document)=>r.querySelector(s);
+const $$ = (s,r=document)=>[...r.querySelectorAll(s)];
+
+/* ---------- 보장 항목 사전 (사람 말 번역) ---------- */
+const DICT = {
+  "실손": "실제 쓴 의료비를 (자기부담 제외) 돌려주는 핵심 보장. 급여/비급여로 나뉘고, 비급여는 보통 따로 한도가 있어요.",
+  "진단비": "진단만 받으면 한 번에 목돈을 주는 보장(치료비와 무관). 암·뇌·심장이 대표적.",
+  "수술비": "수술하면 주는 보장. '질병/상해 수술비'처럼 포괄형이 있고, 'N대 수술·종수술비'처럼 특정 수술만 더 주는 세부형이 따로 붙기도 해요.",
+  "입원비": "입원 1일당 정액을 주는 보장(입원일당). 며칠 입원했는지로 계산.",
+  "사망후유장해": "사망하거나 장해가 남으면 주는 보장. 보장금액이 큰 만큼 보험료 비중도 큼.",
+  "기타": "위에 안 들어가는 특약."
+};
+
+let state = load();
+
+function load(){
+  try{ const r = JSON.parse(localStorage.getItem(LS_KEY)); if(r&&r.policies) return r; }catch(e){}
+  return { policies:[], docs:{} };
+}
+function save(){ localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+
+/* ---------- 스텝 네비 ---------- */
+function goStep(i){
+  $$(".step").forEach(s=>s.classList.toggle("active", +s.dataset.step===i));
+  [0,1,2].forEach(n=> $("#panel-"+n).classList.toggle("hide", n!==i));
+  window.scrollTo({top:0,behavior:"smooth"});
+  if(i===2) renderDocs();
+}
+$$(".step").forEach(s=> s.addEventListener("click",()=>goStep(+s.dataset.step)));
+$$("[data-go]").forEach(b=> b.addEventListener("click",()=>goStep(+b.dataset.go)));
+
+/* ---------- STEP 2: 항목 staging ---------- */
+let staging = [];
+function renderStaging(){
+  const box = $("#items-staging"); box.innerHTML="";
+  staging.forEach((it,idx)=>{
+    const div = document.createElement("div");
+    div.className="item";
+    div.innerHTML = `<div class="ic"><div class="nm">${esc(it.name)||"(이름 없음)"}</div>
+        <div class="ex">${esc(it.amount)||""}</div></div>
+      <button class="delx" title="삭제">×</button>`;
+    div.querySelector(".delx").onclick=()=>{ staging.splice(idx,1); renderStaging(); };
+    box.appendChild(div);
+  });
+}
+$("#add-item").onclick=()=>{
+  const name = prompt("보장 항목 이름 (예: 암진단비, 질병수술비, 종수술비, 실손 비급여)");
+  if(!name) return;
+  const amount = prompt("보장금액 또는 일당 (예: 3000만원 / 입원일당 3만원). 모르면 비워도 OK")||"";
+  staging.push({name:name.trim(), amount:amount.trim()});
+  renderStaging();
+};
+
+$("#save-policy").onclick=()=>{
+  const insurer = $("#f-insurer").value.trim();
+  const product = $("#f-product").value.trim();
+  const type = $("#f-type").value;
+  if(!insurer && !product){ alert("보험사 또는 상품명 중 하나는 넣어주세요."); return; }
+  if(staging.length===0){ alert("보장 항목을 최소 1개 추가해주세요."); return; }
+  state.policies.push({
+    id: "p"+(state.policies.reduce((m,p)=>Math.max(m, +(p.id.slice(1))||0),0)+1),
+    insurer, product, type, items: staging.slice()
+  });
+  save();
+  staging=[]; renderStaging();
+  $("#f-insurer").value=""; $("#f-product").value="";
+  renderPolicies();
+};
+
+/* ---------- 과설계 / 중복 의심 룰 ---------- */
+function analyze(policies){
+  const flags=[]; // {level, text}
+  const all = [];
+  policies.forEach(p=> p.items.forEach(it=> all.push({...it, type:p.type, insurer:p.insurer})));
+  const text = all.map(x=>x.name).join(" ");
+
+  // 실손 중복
+  const silsonCount = policies.filter(p=>p.type==="실손").length;
+  if(silsonCount>=2){
+    flags.push({level:"danger", text:`실손(실비)을 <b>${silsonCount}개</b> 가지고 계세요. 실손은 여러 개 있어도 <b>실제 쓴 만큼만 나눠서</b> 지급(비례보상)돼요 — 중복 가입은 보험료만 이중으로 내는 셈일 수 있어요. 하나로 정리할지 검토하세요.`});
+  }
+
+  // 수술비 포괄 + 세부 중복
+  const hasBroadSurgery = /질병수술|상해수술|수술비/.test(text);
+  const hasDetailSurgery = /\d+대\s*수술|종수술|특정\s*수술|세부\s*수술/.test(text);
+  if(hasBroadSurgery && hasDetailSurgery){
+    flags.push({level:"warn", text:`<b>포괄 수술비</b>와 <b>세부 수술비(N대/종수술 등)</b>가 같이 들어있어요. 둘 다 받는 정당한 설계일 수도 있지만, 본인이 의도한 중복인지 확인하세요 — 모르고 얹힌 거라면 보험료가 새는 지점일 수 있어요.`});
+  }
+
+  // 동일 진단비 다수
+  const cancerDx = (text.match(/암진단|암\s*진단/g)||[]).length;
+  if(cancerDx>=2){
+    flags.push({level:"warn", text:`암진단비 성격의 보장이 <b>${cancerDx}곳</b>에 보여요. 여러 보험에 나눠 가입해 합산되는 정상 케이스일 수 있지만, 같은 위험에 과도하게 몰려 있지 않은지 한 번 점검하세요.`});
+  }
+
+  // 비급여 실손 존재 여부 (긍정 신호)
+  if(/비급여/.test(text)){
+    flags.push({level:"ok", text:`<b>비급여 실손</b> 보장이 잡혀 있어요. 우리가 보험 드는 진짜 이유(급여 안 되는 항목 대비)에 해당하는 핵심 보장이에요. STEP 3에서 치료제별로 보장 여부를 보험사에 정확히 물어볼 수 있어요.`});
+  } else if(silsonCount>0){
+    flags.push({level:"warn", text:`실손은 있는데 항목에 '비급여'가 명시돼 보이지 않아요. 가입한 실손이 <b>비급여까지 보장하는 세대</b>인지(또는 비급여 특약이 빠졌는지) 확인하세요 — 비급여 대비가 실손의 핵심이에요.`});
+  }
+
+  if(flags.length===0){
+    flags.push({level:"ok", text:`지금까지 넣은 보험에서 뚜렷한 중복·과설계 패턴은 안 보여요. 보험을 더 넣을수록 이 분석이 정확해집니다.`});
+  }
+  return flags;
+}
+
+/* ---------- 정책 렌더 ---------- */
+function renderPolicies(){
+  const box = $("#policy-list");
+  $("#pcount").textContent = state.policies.length;
+  box.innerHTML="";
+  if(state.policies.length===0){
+    box.innerHTML = `<div class="empty">아직 넣은 보험이 없어요. 위에서 추가해보세요.</div>`;
+    return;
+  }
+  state.policies.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="policy";
+    const itemsHtml = p.items.map(it=>`
+      <div class="item">
+        <div class="ic"><div class="nm">${esc(it.name)}</div>
+          <div class="ex">${esc(DICT[p.type]||"")}</div></div>
+        <div class="amt">${esc(it.amount)||"—"}</div>
+      </div>`).join("");
+    div.innerHTML=`
+      <div class="ph">
+        <div>
+          <div class="name">${esc(p.insurer)||"보험사 미상"} ${esc(p.product)? "· "+esc(p.product):""}</div>
+          <div class="meta"><span class="chip">${esc(p.type)}</span>${p.items.length}개 항목</div>
+        </div>
+        <button class="delx" title="삭제">×</button>
+      </div>
+      <div class="items">${itemsHtml}</div>`;
+    div.querySelector(".delx").onclick=()=>{
+      if(confirm("이 보험을 삭제할까요?")){
+        state.policies = state.policies.filter(x=>x.id!==p.id); save(); renderPolicies();
+      }
+    };
+    box.appendChild(div);
+  });
+
+  // 분석 플래그
+  const fwrap=document.createElement("div");
+  fwrap.style.marginTop="14px";
+  const flags = analyze(state.policies);
+  fwrap.innerHTML = `<h3>과설계·중복 의심 점검</h3>` + flags.map(f=>{
+    return `<div class="flag ${f.level}"><span class="dot"></span><span>${f.text}</span></div>`;
+  }).join("");
+  box.appendChild(fwrap);
+}
+
+/* ---------- STEP 3: 서류 체크리스트 ---------- */
+const DOCS = [
+  ["진료비 세부산정내역서", "비급여 항목이 무엇이었는지 보험사가 보는 핵심 서류. '세부내역서'로 꼭 요청."],
+  ["진단서 또는 소견서", "병명(질병분류기호 포함)이 적혀야 진단비·수술비 청구가 됨."],
+  ["입·퇴원 확인서", "입원일당·입원 관련 보장 청구 시."],
+  ["수술 확인서 / 수술기록지", "수술비 청구 시 어떤 수술인지 입증."],
+  ["비급여 영수증 원본/사본", "실제로 낸 비급여 금액 증빙."],
+  ["처방전 + 약제비 영수증", "항암제 등 약값(특히 비급여) 청구 시 약 이름·금액 증빙."],
+  ["통원 확인서", "통원 치료(외래) 보장 청구 시."],
+  ["본인 통장 사본 / 신분증", "보험금 지급 계좌·본인확인용."]
+];
+function renderDocs(){
+  const box=$("#doc-checklist"); box.innerHTML="";
+  DOCS.forEach((d,i)=>{
+    const checked = state.docs["d"+i] ? "checked":"";
+    const lab=document.createElement("label");
+    lab.innerHTML=`<input type="checkbox" ${checked} data-d="d${i}"/>
+      <span>${d[0]}<span class="sub">${d[1]}</span></span>`;
+    lab.querySelector("input").onchange=(e)=>{ state.docs["d"+i]=e.target.checked; save(); };
+    box.appendChild(lab);
+  });
+}
+
+/* ---------- STEP 3: 질문지 생성 ---------- */
+$("#gen-q").onclick=()=>{
+  const dz=$("#q-disease").value.trim();
+  const dg=$("#q-drug").value.trim();
+  if(!dz){ alert("병명/진단명을 넣어주세요."); return; }
+  const insurers = [...new Set(state.policies.map(p=>p.insurer).filter(Boolean))];
+  const who = insurers.length? `(보험사: ${insurers.join(", ")})` : "(가입한 보험사)";
+  let q =
+`■ 보험사 문의 질문지 ${who}
+진단명: ${dz}${dg?`\n치료/치료제: ${dg}`:""}
+
+1. 제 증권 기준으로, "${dz}" 진단 시 받을 수 있는 보장(진단비/수술비/입원비/실손)을 항목별로 알려주세요.
+2. "${dz}" 치료 중 발생하는 ${dg?`"${dg}" 등 `:""}치료비가 제 실손에서 보장되나요? 급여/비급여로 나누어 한도와 자기부담을 알려주세요.`;
+  if(dg){
+    q+=`
+3. "${dg}"가 비급여로 처방될 경우, 제 약관상 보장 항목인지 면책(보장 제외) 항목인지 알려주세요. (같은 약도 약관에 따라 갈리는 걸로 알고 있어 정확히 확인하고 싶습니다.)
+4. 보장이 된다면 청구 시 필요한 서류(처방전, 약제비 영수증, 세부내역서 등)를 알려주세요.`;
+  } else {
+    q+=`
+3. 비급여 치료를 받을 경우 제 약관상 면책(보장 제외) 항목이 있는지 알려주세요.
+4. 청구 시 필요한 서류를 알려주세요.`;
+  }
+  q+=`
+5. 이 보장의 면책기간·감액기간·갱신 여부가 있다면 알려주세요.`;
+  $("#q-out").textContent=q;
+  $("#q-out").classList.remove("hide");
+  $("#copy-q").classList.remove("hide");
+};
+$("#copy-q").onclick=async()=>{
+  try{ await navigator.clipboard.writeText($("#q-out").textContent); $("#copy-q").textContent="복사됨"; setTimeout(()=>$("#copy-q").textContent="복사하기",1500);}catch(e){alert("복사 실패 — 직접 선택해 복사하세요.");}
+};
+
+/* ---------- 데이터 내보내기 / 초기화 ---------- */
+$("#export").onclick=()=>{
+  const blob=new Blob([JSON.stringify(state,null,2)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob); a.download="내보험-해독.json"; a.click();
+};
+$("#reset").onclick=()=>{
+  if(confirm("모든 데이터를 삭제할까요? 되돌릴 수 없어요.")){
+    state={policies:[],docs:{}}; save(); renderPolicies(); renderDocs();
+  }
+};
+
+function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+
+/* init */
+renderPolicies();
+renderStaging();
+</script>
+</body>
+</html>
