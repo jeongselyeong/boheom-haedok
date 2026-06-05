@@ -30,7 +30,11 @@
     font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","SF Pro Display",
       "Apple SD Gothic Neo","Pretendard","Malgun Gothic",sans-serif;
     font-size:18px; line-height:1.62; -webkit-font-smoothing:antialiased; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word;
   }
+  /* 한글 가독성: 단어 단위 줄바꿈 + 균형 잡힌 줄 */
+  h1,h2,h3,h4{text-wrap:balance}
+  p,li,.lead,.dz-sub,.note,.flag span,.item .ex,.checklist .sub,.disclaimer,.official .o p{text-wrap:pretty}
   a{color:var(--accent); text-decoration:none}
   a:hover{text-decoration:underline}
   .wrap{max-width:740px; margin:0 auto; padding:24px 18px 90px}
@@ -163,6 +167,39 @@
   .navbtns{display:flex; justify-content:space-between; gap:10px; margin-top:26px}
   .toolbar{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
   details summary{cursor:pointer; font-size:15.5px; color:var(--accent); margin:9px 0}
+
+  /* ---- 문서 업로드 / OCR ---- */
+  .uploader{margin:4px 0 24px}
+  .dropzone{display:block; text-align:center; border:2px dashed var(--line-strong);
+    border-radius:16px; padding:28px 22px; cursor:pointer; transition:.18s; background:var(--panel2)}
+  .dropzone:hover,.dropzone.drag{border-color:var(--accent); background:var(--accent-soft)}
+  .dz-title{font-weight:700; font-size:18px; letter-spacing:-.02em}
+  .dz-sub{color:var(--muted); font-size:14.5px; margin:7px auto 15px; line-height:1.55; max-width:420px}
+  .ocr-progress{margin-top:16px}
+  .ocr-bar-wrap{height:8px; background:var(--panel2); border-radius:999px; overflow:hidden}
+  .ocr-bar{height:100%; width:0%; background:var(--accent); border-radius:999px; transition:width .35s ease}
+  .ocr-msg{font-size:14.5px; color:var(--muted); margin-top:9px}
+  .rec-note{font-size:15px; color:var(--accent-ink); background:var(--accent-soft);
+    border-radius:12px; padding:12px 15px; margin-top:16px; font-weight:500}
+  .recognized{margin-top:14px}
+  .rec-head{font-weight:700; font-size:15.5px; margin-bottom:9px}
+  .rec-hint{font-weight:500; font-size:13.5px; color:var(--muted); margin-left:7px}
+  .rec-body{background:var(--panel2); border-radius:14px; padding:17px; font-size:15px;
+    line-height:1.75; max-height:260px; overflow:auto; white-space:pre-wrap; color:var(--text)}
+
+  /* ---- 병명 하이라이트 + 말풍선 ---- */
+  .dz{background:var(--accent-soft); border-bottom:1.5px solid var(--accent);
+    border-radius:3px; padding:0 2px; cursor:help; transition:background .15s}
+  .dz:hover{background:#cfe7e4}
+  #dz-tip{position:fixed; z-index:200; max-width:300px; background:#1C2120; color:#fff;
+    font-size:14px; line-height:1.55; padding:11px 14px; border-radius:11px;
+    box-shadow:0 10px 28px rgba(20,40,38,.28); opacity:0; transform:translateY(5px);
+    transition:opacity .15s ease, transform .15s ease; pointer-events:none; letter-spacing:-.01em;
+    word-break:keep-all; overflow-wrap:break-word}
+  #dz-tip .tip-name{font-weight:700; display:block; margin-bottom:3px}
+  #dz-tip.show{opacity:1; transform:translateY(0)}
+  #dz-tip::after{content:""; position:absolute; left:var(--wx,50%); top:100%;
+    transform:translateX(-50%); border:7px solid transparent; border-top-color:#1C2120}
 </style>
 </head>
 <body>
@@ -220,7 +257,25 @@
   <!-- ===================== STEP 2: 해독 ===================== -->
   <section class="card hide" id="panel-1">
     <h2><span class="tag">STEP 2</span>보험 내용을 쉽게 풀어봐요</h2>
-    <p class="lead">찾은 보험을 하나씩 적어주세요. 어려운 항목은 쉬운 말로 바꿔주고, <b>겹치거나 과한 부분</b>을 짚어드려요.</p>
+    <p class="lead">STEP 1에서 받은 보험 내역서를 올리면 자동으로 입력돼요. 직접 적어도 됩니다. 어려운 항목은 쉬운 말로 바꿔주고, <b>겹치거나 과한 부분</b>을 짚어드려요.</p>
+
+    <div class="uploader">
+      <input type="file" id="ocr-file" accept=".pdf,image/*" hidden />
+      <label for="ocr-file" class="dropzone" id="dropzone">
+        <div class="dz-title">보험 내역서를 올리면 자동으로 입력돼요</div>
+        <div class="dz-sub">STEP 1에서 받은 PDF나 캡처 이미지(JPG·PNG)를 선택하세요. 파일은 서버로 올라가지 않고, 읽기는 내 브라우저 안에서만 이뤄져요. (PPT는 PDF로 저장 후 올리면 돼요.)</div>
+        <span class="btn sm">파일 선택</span>
+      </label>
+      <div class="ocr-progress hide" id="ocr-progress">
+        <div class="ocr-bar-wrap"><div class="ocr-bar" id="ocr-bar"></div></div>
+        <div class="ocr-msg" id="ocr-msg"></div>
+      </div>
+      <div class="rec-note hide" id="rec-note"></div>
+      <div class="recognized hide" id="recognized">
+        <div class="rec-head">읽은 내용<span class="rec-hint">병명에 마우스를 올리면 설명이 떠요</span></div>
+        <div class="rec-body" id="rec-body"></div>
+      </div>
+    </div>
 
     <details>
       <summary>'보장 항목'이 뭐예요?</summary>
@@ -303,7 +358,7 @@
   </section>
 
   <div class="disclaimer">
-    <b>참고용 도구입니다.</b> 이 앱은 보험사·약관의 실시간 데이터에 접근하지 않으며, 보장 여부를 보증하지 않습니다. 모든 입력값은 서버로 전송되지 않고 이 브라우저(localStorage)에만 저장됩니다. 최종 보장·청구 여부는 반드시 가입한 보험사와 약관으로 확인하세요. 과설계·중복 의심 표시는 일반적 구조에 근거한 참고 신호이며, 특정 상품에 대한 평가가 아닙니다.
+    <span class="disc-text"><b>참고용 도구입니다.</b> 이 앱은 보험사·약관의 실시간 데이터에 접근하지 않으며, 보장 여부를 보증하지 않습니다. 모든 입력값은 서버로 전송되지 않고 이 브라우저(localStorage)에만 저장됩니다. 최종 보장·청구 여부는 반드시 가입한 보험사와 약관으로 확인하세요. 과설계·중복 의심 표시는 일반적 구조에 근거한 참고 신호이며, 특정 상품에 대한 평가가 아닙니다.</span>
     <div class="toolbar">
       <button class="btn ghost sm" id="export">내 데이터 내보내기(JSON)</button>
       <button class="btn ghost sm" id="reset">전체 삭제</button>
@@ -315,6 +370,8 @@
     내 보험을 사람 말로, 비급여를 무기로.
   </footer>
 </div>
+
+<div id="dz-tip"></div>
 
 <script>
 "use strict";
@@ -433,7 +490,7 @@ function renderPolicies(){
   $("#pcount").textContent = state.policies.length;
   box.innerHTML="";
   if(state.policies.length===0){
-    box.innerHTML = `<div class="empty">아직 넣은 보험이 없어요. 위에서 추가해보세요.</div>`;
+    box.innerHTML = `<div class="empty">아직 넣은 보험이 없어요.<br>위에서 추가해보세요.</div>`;
     return;
   }
   state.policies.forEach(p=>{
@@ -441,7 +498,7 @@ function renderPolicies(){
     div.className="policy";
     const itemsHtml = p.items.map(it=>`
       <div class="item">
-        <div class="ic"><div class="nm">${esc(it.name)}</div>
+        <div class="ic"><div class="nm">${highlightDiseases(it.name)}</div>
           <div class="ex">${esc(DICT[p.type]||"")}</div></div>
         <div class="amt">${esc(it.amount)||"—"}</div>
       </div>`).join("");
@@ -467,7 +524,7 @@ function renderPolicies(){
   fwrap.style.marginTop="14px";
   const flags = analyze(state.policies);
   fwrap.innerHTML = `<h3>과설계·중복 의심 점검</h3>` + flags.map(f=>{
-    return `<div class="flag ${f.level}"><span class="dot"></span><span>${f.text}</span></div>`;
+    return `<div class="flag ${f.level}"><span class="dot"></span><span>${sb(f.text)}</span></div>`;
   }).join("");
   box.appendChild(fwrap);
 }
@@ -541,9 +598,249 @@ $("#reset").onclick=()=>{
 
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 
+/* ===================================================================
+   병명 사전 + 하이라이트 + 말풍선
+   =================================================================== */
+const DISEASE = {
+  "악성신생물":"세포가 비정상적으로 자라 주변·다른 곳으로 퍼지는 병. 의학상 '암'의 정식 명칭이에요.",
+  "암":"세포가 비정상적으로 자라 퍼지는 병. 종류가 매우 다양하고, 보험에서 가장 핵심이 되는 보장이에요.",
+  "갑상선암":"목 앞 갑상선에 생기는 암. 진행이 느리고 치료 성적이 좋은 편이라 보험에선 '소액암'으로 분류되기도 해요.",
+  "유방암":"유방 조직에 생기는 암. 여성에게 가장 흔한 암 중 하나예요.",
+  "위암":"위에 생기는 암. 한국에서 흔해 위내시경으로 조기발견이 중요해요.",
+  "폐암":"폐에 생기는 암. 흡연이 큰 위험요인이에요.",
+  "간암":"간에 생기는 암. 간염·간경화가 있으면 위험이 높아져요.",
+  "대장암":"대장(큰창자)에 생기는 암. 대장내시경으로 조기발견·예방이 가능해요.",
+  "췌장암":"췌장에 생기는 암. 초기 증상이 거의 없어 발견이 늦는 편이에요.",
+  "전립선암":"남성 전립선에 생기는 암. 고령에서 흔하고 진행이 느린 편이에요.",
+  "자궁경부암":"자궁 입구(경부)에 생기는 암. 백신과 정기검진으로 상당 부분 예방돼요.",
+  "백혈병":"피를 만드는 골수에 생기는 암. 흔히 말하는 '혈액암'의 하나예요.",
+  "림프종":"면역세포(림프구)에 생기는 암. 림프절이 붓는 경우가 많아요.",
+  "뇌졸중":"뇌혈관이 막히거나 터져 뇌가 손상되는 병. 뇌경색과 뇌출혈을 합쳐 부르는 말이에요.",
+  "뇌경색":"뇌혈관이 막혀 그 부위 뇌가 손상되는 병. 뇌졸중의 한 종류예요.",
+  "뇌출혈":"뇌혈관이 터져 피가 뇌를 누르는 병. 뇌졸중의 한 종류예요.",
+  "지주막하출혈":"뇌를 감싼 막 아래로 피가 나는 뇌출혈의 한 형태. 갑작스런 심한 두통이 특징이에요.",
+  "급성심근경색":"심장혈관이 막혀 심장 근육이 죽는 응급 질환. 가슴을 짓누르는 통증이 대표 증상이에요.",
+  "심근경색":"심장혈관이 막혀 심장 근육이 손상되는 응급 질환이에요.",
+  "협심증":"심장혈관이 좁아져 가슴이 조이듯 아픈 병. 심근경색의 전 단계일 수 있어요.",
+  "심부전":"심장이 피를 충분히 못 짜내는 상태. 숨참·부종이 나타나요.",
+  "부정맥":"심장 박동이 불규칙해지는 병이에요.",
+  "당뇨병":"혈당(혈액 속 당)이 높게 유지되는 병. 합병증 관리가 중요해요.",
+  "당뇨":"혈당이 높게 유지되는 병. 합병증 관리가 중요해요.",
+  "고혈압":"혈압이 정상보다 높은 상태. 방치하면 심장·뇌·신장에 부담을 줘요.",
+  "신부전":"콩팥(신장)이 제 기능을 못 하는 상태. 심하면 투석이 필요해요.",
+  "간경화":"간이 딱딱하게 굳어 기능이 떨어지는 병. '간경변'이라고도 해요.",
+  "간경변":"간이 딱딱하게 굳어 기능이 떨어지는 병. '간경화'와 같은 말이에요.",
+  "폐렴":"폐에 염증이 생기는 병. 기침·발열·호흡곤란이 나타나요.",
+  "골절":"뼈가 부러진 것을 말해요.",
+  "화상":"열·화학물질 등으로 피부가 손상된 것을 말해요.",
+  "추간판탈출증":"척추뼈 사이 디스크가 삐져나와 신경을 누르는 병. 흔히 '디스크'라 불러요.",
+  "디스크":"척추뼈 사이 물렁뼈가 삐져나와 신경을 누르는 병(추간판탈출증)의 흔한 이름이에요.",
+  "패혈증":"감염이 온몸으로 퍼져 장기를 위협하는 위중한 상태예요.",
+  "결핵":"결핵균에 감염되는 병으로, 주로 폐를 침범해요.",
+  "치매":"기억력 등 인지기능이 점차 떨어지는 병이에요.",
+  "파킨슨병":"몸이 느려지고 손이 떨리는 뇌 질환이에요."
+};
+const DZ_KEYS = Object.keys(DISEASE).sort((a,b)=>b.length-a.length);
+const DZ_RE = new RegExp(DZ_KEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")).join("|"),"g");
+
+// 텍스트를 HTML-escape 한 뒤 병명만 하이라이트 span으로 감싼다 (한 번만 스캔)
+function highlightDiseases(raw){
+  const safe = esc(raw);
+  return safe.replace(DZ_RE, m=>`<span class="dz" data-name="${m}" data-desc="${esc(DISEASE[m])}">${m}</span>`);
+}
+
+// 말풍선
+const tip = document.getElementById("dz-tip");
+function showTip(el){
+  tip.innerHTML = `<span class="tip-name">${esc(el.dataset.name)}</span>${sb(esc(el.dataset.desc))}`;
+  tip.classList.add("show");
+  const r = el.getBoundingClientRect();
+  const tw = tip.offsetWidth, th = tip.offsetHeight, pad = 8;
+  let left = r.left + r.width/2 - tw/2;
+  left = Math.max(pad, Math.min(left, window.innerWidth - tw - pad));
+  let top = r.top - th - 10;
+  if(top < pad){ top = r.bottom + 10; } // 위 공간 없으면 아래로
+  tip.style.left = left + "px";
+  tip.style.top = top + "px";
+  // 꼬리(쐐기) 위치를 단어 중앙에 맞춤
+  const wedgeX = (r.left + r.width/2) - left;
+  tip.style.setProperty("--wx", Math.max(14, Math.min(wedgeX, tw-14)) + "px");
+}
+function hideTip(){ tip.classList.remove("show"); }
+document.addEventListener("mouseover", e=>{ const el=e.target.closest(".dz"); if(el) showTip(el); });
+document.addEventListener("mouseout", e=>{ const el=e.target.closest(".dz"); if(el) hideTip(); });
+window.addEventListener("scroll", hideTip, true);
+
+/* ===================================================================
+   문서 업로드 → 텍스트 추출(PDF 글자레이어/이미지 OCR) → 자동 입력
+   =================================================================== */
+const INSURERS = ["삼성생명","한화생명","교보생명","삼성화재","현대해상","DB손해보험","DB손보","KB손해보험","KB손보","KB라이프","메리츠화재","흥국생명","흥국화재","신한라이프","NH농협생명","농협생명","농협손해보험","라이나생명","AIA생명","미래에셋생명","동양생명","오렌지라이프","푸본현대생명","롯데손해보험","MG손해보험","하나손해보험","하나생명","캐롯손해보험","처브라이프","ABL생명","KDB생명","우체국보험","삼성카드","현대라이프"];
+const TYPE_RULES = [
+  [/실손|실비/, "실손"],
+  [/진단(비|금|급여)?/, "진단비"],
+  [/수술/, "수술비"],
+  [/입원|일당/, "입원비"],
+  [/사망|후유\s*장해|장해/, "사망후유장해"]
+];
+
+function setProg(msg, pct){
+  const wrap=$("#ocr-progress");
+  if(pct<=0 && !msg){ wrap.classList.add("hide"); return; }
+  wrap.classList.remove("hide");
+  $("#ocr-bar").style.width = Math.max(0,Math.min(100,pct)) + "%";
+  $("#ocr-msg").textContent = msg;
+}
+function loadScript(src){
+  return new Promise((res,rej)=>{
+    const s=document.createElement("script"); s.src=src; s.async=true;
+    s.onload=res; s.onerror=()=>rej(new Error("스크립트 로드 실패")); document.head.appendChild(s);
+  });
+}
+async function ensurePdfjs(){
+  if(window.pdfjsLib) return;
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js");
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+}
+async function ensureTesseract(){
+  if(window.Tesseract) return;
+  await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+}
+
+// PDF: 글자 레이어 우선, 없으면 페이지를 그려 OCR
+async function readPdf(file){
+  await ensurePdfjs();
+  const buf = await file.arrayBuffer();
+  const pdf = await pdfjsLib.getDocument({data:buf}).promise;
+  let text="";
+  for(let i=1;i<=pdf.numPages;i++){
+    setProg(`PDF 읽는 중… (${i}/${pdf.numPages}쪽)`, 8 + (i/pdf.numPages)*42);
+    const page = await pdf.getPage(i);
+    const tc = await page.getTextContent();
+    let lines=[], cur=null, lastY=null;
+    tc.items.forEach(it=>{
+      const y = it.transform[5];
+      if(lastY===null || Math.abs(y-lastY)>3){ cur=[]; lines.push(cur); lastY=y; }
+      cur.push(it.str);
+    });
+    text += lines.map(a=>a.join(" ").replace(/\s+/g," ").trim()).filter(Boolean).join("\n") + "\n";
+  }
+  if(text.replace(/\s/g,"").length < 20){
+    setProg("글자 레이어가 없어 OCR로 읽어요… (조금 걸려요)", 50);
+    text = await ocrPdf(pdf);
+  }
+  return text;
+}
+async function ocrPdf(pdf){
+  await ensureTesseract();
+  let text=""; const n=Math.min(pdf.numPages, 5);
+  for(let i=1;i<=n;i++){
+    const page=await pdf.getPage(i);
+    const vp=page.getViewport({scale:2});
+    const canvas=document.createElement("canvas"); canvas.width=vp.width; canvas.height=vp.height;
+    await page.render({canvasContext:canvas.getContext("2d"), viewport:vp}).promise;
+    setProg(`OCR로 읽는 중… (${i}/${n}쪽)`, 50 + (i/n)*45);
+    const {data}=await Tesseract.recognize(canvas, "kor+eng");
+    text += data.text + "\n";
+  }
+  if(pdf.numPages>5) text += "\n(앞 5쪽만 자동으로 읽었어요. 나머지는 직접 추가해주세요.)";
+  return text;
+}
+async function ocrImage(file){
+  await ensureTesseract();
+  setProg("이미지 OCR로 읽는 중… (조금 걸려요)", 35);
+  const url=URL.createObjectURL(file);
+  try{
+    const {data}=await Tesseract.recognize(url, "kor+eng", {logger:m=>{
+      if(m.status==="recognizing text") setProg("OCR로 읽는 중… "+Math.round(m.progress*100)+"%", 35+m.progress*60);
+    }});
+    return data.text;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+// 추출된 텍스트에서 보험사·항목·종류를 대충 뽑아낸다 (자동 초안)
+function parseDoc(text){
+  const insurer = INSURERS.find(n=>text.includes(n)) || "";
+  const lines = text.split(/\n+/).map(s=>s.replace(/\s{2,}/g," ").trim()).filter(s=>s.length>=2);
+  const amtRe = /([0-9][0-9,\.]*)\s*(억\s*원?|만\s*원?|원)/;
+  const kw = /(진단|수술|입원|실손|실비|일당|사망|후유\s*장해|장해|골절|화상|항암|치료비|보장|특약|담보)/;
+  const seen=new Set(), items=[], typeCount={};
+  lines.forEach(line=>{
+    if(!kw.test(line)) return;
+    const name = line.slice(0,42).trim();
+    if(seen.has(name)) return; seen.add(name);
+    const m = line.match(amtRe);
+    items.push({ name, amount: m ? m[0].replace(/\s+/g,"") : "" });
+    for(const [re,t] of TYPE_RULES){ if(re.test(line)){ typeCount[t]=(typeCount[t]||0)+1; break; } }
+  });
+  const bestType = Object.keys(typeCount).sort((a,b)=>typeCount[b]-typeCount[a])[0] || "기타";
+  return { insurer, items: items.slice(0,40), bestType, text };
+}
+
+function applyParsed(p){
+  if(p.insurer) $("#f-insurer").value = p.insurer;
+  if(p.bestType) $("#f-type").value = p.bestType;
+  staging = p.items.slice();
+  renderStaging();
+  // 읽은 원문 표시 (병명 하이라이트)
+  $("#rec-body").innerHTML = highlightDiseases(p.text.trim());
+  $("#recognized").classList.remove("hide");
+  const note=$("#rec-note");
+  note.classList.remove("hide");
+  if(p.items.length){
+    note.innerHTML = sb(`${p.insurer?`'${esc(p.insurer)}' · `:""}보장 항목 ${p.items.length}개를 자동으로 넣었어요. 아래에서 확인·수정한 뒤 '이 보험 저장'을 누르세요.`);
+  } else {
+    note.innerHTML = sb("문서는 읽었지만 보장 항목을 자동으로 찾지 못했어요. 아래에서 직접 추가해주세요. (읽은 내용은 아래에서 확인할 수 있어요.)");
+  }
+}
+
+async function handleFile(file){
+  if(!file) return;
+  setProg("파일 읽는 중…", 5);
+  $("#rec-note").classList.add("hide"); $("#recognized").classList.add("hide");
+  try{
+    let text="";
+    if(file.type==="application/pdf" || /\.pdf$/i.test(file.name)){
+      text = await readPdf(file);
+    } else if(file.type.startsWith("image/")){
+      text = await ocrImage(file);
+    } else {
+      setProg("", 0);
+      alert("PDF나 이미지(JPG·PNG) 파일을 올려주세요.\nPPT·한글 문서는 'PDF로 저장' 후 올리면 됩니다.");
+      return;
+    }
+    setProg("정리하는 중…", 99);
+    applyParsed(parseDoc(text));
+    setProg("다 읽었어요!", 100);
+    setTimeout(()=>setProg("", 0), 1200);
+  }catch(err){
+    setProg("읽기 실패 — 다시 시도하거나 직접 입력해주세요. ("+(err&&err.message||"오류")+")", 0);
+    $("#ocr-progress").classList.remove("hide");
+  }
+}
+
+const fileInput = $("#ocr-file");
+if(fileInput){
+  fileInput.addEventListener("change", e=>{ handleFile(e.target.files[0]); e.target.value=""; });
+  const dz=$("#dropzone");
+  ["dragenter","dragover"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add("drag");}));
+  ["dragleave","drop"].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove("drag");}));
+  dz.addEventListener("drop", e=>{ if(e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); });
+}
+
+/* ---------- 문장 단위 줄바꿈 ---------- */
+// 마침표/물음표/느낌표 뒤(+공백)에서 줄을 바꿔, 한 문장이 한 줄에 오게 한다.
+function sb(s){ return String(s).replace(/([.!?])\s+(?=\S)/g, "$1<br>"); }
+function breakProse(){
+  document.querySelectorAll(".lead, .note, .dz-sub, .disc-text, header.top p").forEach(el=>{
+    if(el.querySelector(".dz")) return;           // 병명 말풍선(data-desc) 들어있으면 건드리지 않음
+    el.innerHTML = el.innerHTML.replace(/([.!?])\s+(?=\S)/g, "$1<br>");
+  });
+}
+
 /* init */
 renderPolicies();
 renderStaging();
+breakProse();
 </script>
 </body>
 </html>
